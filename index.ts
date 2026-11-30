@@ -6,6 +6,8 @@ import path from 'node:path';
 import logger from './middlewares/logger';
 import usersRouter from './routers/users';
 
+import authRouter from './routers/auth';
+
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
@@ -14,6 +16,7 @@ app.use(logger);
 
 app.use(express.static(path.join(process.cwd(), 'static')));
 app.use('/users', usersRouter);
+app.use('/auth', authRouter);
 
 async function startServer() {
   try {

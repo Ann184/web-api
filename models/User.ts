@@ -1,3 +1,4 @@
+
 import mongoose, { Schema, type InferSchemaType } from 'mongoose';
 
 const userSchema = new Schema(
@@ -6,6 +7,12 @@ const userSchema = new Schema(
       type: String,
       required: true,
       trim: true,
+      unique: true,
+    },
+    passwordHash: {
+      type: String,
+      required: true,
+      select: false,
     },
   },
   {

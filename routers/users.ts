@@ -1,4 +1,4 @@
-
+import bcrypt from 'bcryptjs';
 import express, { type Request, type Response } from 'express';
 import mongoose from 'mongoose';
 
@@ -41,24 +41,43 @@ router.get('/:id', async (req: Request, res: Response) => {
   }
 });
 
+
 // Создание пользователя
 router.post('/', async (req: Request, res: Response) => {
   try {
-    const name = req.body?.name;
+    const { name, password } = req.body ?? {};
 
-    if (typeof name !== 'string' || !name.trim()) {
+    if (
+      typeof name !== 'string' || !name.trim() ||
+      typeof password !== 'string' || !password
+    ) {
       res.status(400).json({
-        message: 'Поле name обязательно и должно быть непустой строкой',
+        message: 'Необходимо указать имя пользователя и пароль',
       });
       return;
     }
 
+    const passwordHash = await bcrypt.hash(password, 10);
+
     const newUser = await UserModel.create({
       name: name.trim(),
+      passwordHash,
     });
 
-    res.status(201).json(newUser);
+    res.status(201).json({
+      _id: newUser._id,
+      name: newUser.name,
+      createdAt: newUser.createdAt,
+      updatedAt: newUser.updatedAt,
+    });
   } catch (error) {
+    if ((error as { code?: number }).code === 11000) {
+      res.status(409).json({
+        message: 'Пользователь с таким именем уже существует',
+      });
+      return;
+    }
+
     console.error('Ошибка создания пользователя:', error);
     res.status(500).json({ message: 'Ошибка сервера' });
   }
