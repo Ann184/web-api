@@ -1,10 +1,129 @@
-import bcrypt from 'bcryptjs';
 import express, { type Request, type Response } from 'express';
+import { checkAuth } from '../middlewares/auth';
 import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
 
 import UserModel from '../models/User';
 
 const router = express.Router();
+
+/**
+ * @openapi
+ * /users:
+ *   get:
+ *     summary: Получить список всех пользователей
+ *     tags:
+ *       - Users
+ *     responses:
+ *       '200':
+ *         description: Список пользователей успешно получен
+ *       '500':
+ *         description: Ошибка сервера
+ *
+ *   post:
+ *     summary: Создать пользователя
+ *     tags:
+ *       - Users
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - name
+ *               - password
+ *             properties:
+ *               name:
+ *                 type: string
+ *                 example: Анна
+ *               password:
+ *                 type: string
+ *                 example: secret123
+ *     responses:
+ *       '201':
+ *         description: Пользователь успешно создан
+ *       '400':
+ *         description: Некорректные данные
+ *       '500':
+ *         description: Ошибка сервера
+ *
+ * /users/{id}:
+ *   get:
+ *     summary: Получить пользователя по ID
+ *     tags:
+ *       - Users
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Идентификатор пользователя в MongoDB
+ *     responses:
+ *       '200':
+ *         description: Пользователь найден
+ *       '400':
+ *         description: Некорректный ID пользователя
+ *       '404':
+ *         description: Пользователь не найден
+ *       '500':
+ *         description: Ошибка сервера
+ *
+ *   patch:
+ *     summary: Обновить пользователя по ID
+ *     tags:
+ *       - Users
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Идентификатор пользователя в MongoDB
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - name
+ *             properties:
+ *               name:
+ *                 type: string
+ *                 example: Анна Жалдак
+ *     responses:
+ *       '200':
+ *         description: Пользователь успешно обновлён
+ *       '400':
+ *         description: Некорректные данные или ID
+ *       '404':
+ *         description: Пользователь не найден
+ *       '500':
+ *         description: Ошибка сервера
+ *
+ *   delete:
+ *     summary: Удалить пользователя по ID
+ *     tags:
+ *       - Users
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Идентификатор пользователя в MongoDB
+ *     responses:
+ *       '200':
+ *         description: Пользователь успешно удалён
+ *       '400':
+ *         description: Некорректный ID пользователя
+ *       '404':
+ *         description: Пользователь не найден
+ *       '500':
+ *         description: Ошибка сервера
+ */
 
 // Получение всех пользователей
 router.get('/', async (_req: Request, res: Response) => {
@@ -41,50 +160,43 @@ router.get('/:id', async (req: Request, res: Response) => {
   }
 });
 
-
 // Создание пользователя
 router.post('/', async (req: Request, res: Response) => {
   try {
-    const { name, password } = req.body ?? {};
+    const name = req.body?.name;
+    const password = req.body?.password;
 
-    if (
-      typeof name !== 'string' || !name.trim() ||
-      typeof password !== 'string' || !password
-    ) {
+    if (typeof name !== 'string' || !name.trim()) {
       res.status(400).json({
-        message: 'Необходимо указать имя пользователя и пароль',
+        message: 'Поле name обязательно и должно быть непустой строкой',
       });
       return;
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    if (typeof password !== 'string' || password.length < 6) {
+      res.status(400).json({
+        message: 'Поле password обязательно и должно содержать не менее 6 символов',
+      });
+      return;
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
 
     const newUser = await UserModel.create({
       name: name.trim(),
-      passwordHash,
+      passwordHash: hashedPassword,
     });
 
-    res.status(201).json({
-      _id: newUser._id,
-      name: newUser.name,
-      createdAt: newUser.createdAt,
-      updatedAt: newUser.updatedAt,
-    });
+    res.status(201).json(newUser);
   } catch (error) {
-    if ((error as { code?: number }).code === 11000) {
-      res.status(409).json({
-        message: 'Пользователь с таким именем уже существует',
-      });
-      return;
-    }
-
     console.error('Ошибка создания пользователя:', error);
     res.status(500).json({ message: 'Ошибка сервера' });
   }
 });
 
 // Обновление пользователя
-router.patch('/:id', async (req: Request, res: Response) => {
+router.patch('/:id', checkAuth, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 
@@ -121,7 +233,7 @@ router.patch('/:id', async (req: Request, res: Response) => {
 });
 
 // Удаление пользователя
-router.delete('/:id', async (req: Request, res: Response) => {
+router.delete('/:id', checkAuth, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 

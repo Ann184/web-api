@@ -1,6 +1,6 @@
-
 import express, { type Request, type Response } from 'express';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 
 import UserModel from '../models/User';
 
@@ -44,8 +44,16 @@ router.post('/', async (req: Request, res: Response) => {
       return;
     }
 
+    const jwtSecret = process.env.JWT_SECRET || 'fallback_secret';
+    const token = jwt.sign(
+      { userId: user._id, name: user.name },
+      jwtSecret,
+      { expiresIn: '1h' }
+    );
+
     res.json({
       message: 'Аутентификация успешна',
+      token: token,
       user: {
         _id: user._id,
         name: user.name,
