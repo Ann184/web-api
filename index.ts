@@ -3,8 +3,8 @@ import express from 'express';
 import mongoose from 'mongoose';
 import path from 'node:path';
 
-import logger from './middlewares/logger';
-import usersRouter from './routers/users';
+import logger from './web-api/middlewares/logger';
+import usersRouter from './web-api/routers/users';
 
 import authRouter from './routers/auth';
 
